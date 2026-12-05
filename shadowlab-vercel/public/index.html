@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShadowLab — Vercel 美國節點版 (廣東話/外語工作室)</title>
+  <style>
+    :root {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --bg-hover: #334155;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.18);
+      --word-active: #facc15;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .logo { font-size: 1.15rem; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+    .controls-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button, .file-btn {
+      background-color: var(--bg-hover);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    button:hover, .file-btn:hover { background-color: #475569; }
+    button.active { background-color: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.btn-ai { background: linear-gradient(135deg, #3b82f6, #6366f1); border: none; color: white; font-weight: 600; }
+    button.btn-yt { background: #dc2626; border: none; color: white; font-weight: 600; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input[type="file"] { display: none; }
+    input[type="text"], select {
+      background-color: var(--bg-main);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+    }
+    main { display: flex; flex: 1; overflow: hidden; }
+    .left-panel {
+      width: 52%;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .video-wrapper {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background-color: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      position: relative;
+    }
+    video, #yt-player { width: 100%; height: 100%; object-fit: contain; }
+    .audio-only-banner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, #1e293b 0%, #0f172a 100%);
+      color: var(--accent);
+      pointer-events: none;
+      gap: 8px;
+      text-align: center;
+      padding: 20px;
+    }
+    .hidden { display: none !important; }
+    .ai-bar {
+      background-color: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ai-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .status-text { font-size: 0.8rem; color: #7dd3fc; line-height: 1.45; }
+    .paste-box { display: flex; gap: 6px; margin-top: 4px; }
+    .paste-box textarea {
+      flex: 1;
+      height: 54px;
+      background-color: var(--bg-main);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+      resize: none;
+    }
+    .focus-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      min-height: 105px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+    .focus-meta { display: flex; align-items: center; gap: 8px; }
+    .focus-en { font-size: 1.22rem; line-height: 1.55; font-weight: 500; }
+    .word-span { cursor: pointer; border-radius: 4px; padding: 1px 2px; transition: all 0.1s; }
+    .word-span:hover { background-color: var(--accent); color: #0f172a; }
+    .word-span.spoken {
+      background-color: var(--word-active);
+      color: #0f172a;
+      font-weight: 700;
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.5);
+    }
+    .focus-zh { font-size: 0.94rem; color: var(--text-muted); }
+
+    .speaker-badge {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .spk-0 { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .spk-1 { background: rgba(52, 211, 153, 0.2); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.4); }
+    .spk-2 { background: rgba(251, 191, 36, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.4); }
+    .spk-3 { background: rgba(244, 114, 182, 0.2); color: #f472b6; border: 1px solid rgba(244, 114, 182, 0.4); }
+
+    .shadow-deck {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .deck-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .btn-record { background-color: rgba(239, 68, 68, 0.15); border-color: var(--danger); color: #fca5a5; }
+    .btn-record.recording { background-color: var(--danger); color: white; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+    .dict-box {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+    .dict-title { font-weight: 700; color: var(--accent); margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .right-panel { width: 48%; display: flex; flex-direction: column; background-color: var(--bg-main); }
+    .sub-header {
+      padding: 10px 14px;
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .subtitle-list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .sub-item {
+      padding: 11px 13px;
+      border-radius: 8px;
+      background-color: var(--bg-card);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .sub-item:hover { border-color: #475569; }
+    .sub-item.active { background-color: var(--accent-glow); border-color: var(--accent); }
+    .sub-left-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      min-width: 68px;
+    }
+    .sub-time { font-family: monospace; font-size: 0.78rem; color: var(--accent); }
+    .sub-content { flex: 1; }
+    .sub-text-en { font-size: 0.98rem; line-height: 1.45; margin-bottom: 3px; }
+    .sub-text-zh { font-size: 0.84rem; color: var(--text-muted); }
+    .list-word.spoken { color: var(--word-active); font-weight: 700; text-decoration: underline; }
+    .blur-mode .sub-text-en, .blur-mode .sub-text-zh, .blur-mode .focus-en { filter: blur(5px); transition: filter 0.2s; }
+    .blur-mode .sub-item:hover .sub-text-en, .blur-mode .focus-card:hover .focus-en { filter: none; }
+    @media (max-width: 900px) {
+      main { flex-direction: column; overflow-y: auto; }
+      body { height: auto; overflow: auto; }
+      .left-panel, .right-panel { width: 100%; border-right: none; }
+      .right-panel { height: 500px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎧 ShadowLab <span style="font-size:0.75rem; color:var(--success); font-weight:500;">Vercel 美國節點版</span></div>
+  <div class="controls-bar">
+    <select id="source-lang" title="選擇影片原本的語言">
+      <option value="Cantonese">語言：廣東話（香港口語）</option>
+      <option value="English">語言：英文 → 繁中</option>
+      <option value="Japanese">語言：日文 → 繁中</option>
+    </select>
+    <div style="display:flex; gap:4px;">
+      <input type="text" id="yt-url" placeholder="貼上 YouTube 連結..." style="width: 190px;">
+      <button class="btn-yt" id="btn-yt" onclick="loadYouTube(false)">▶ 載入 YT</button>
+    </div>
+    <label class="file-btn" title="支援 MP4, iPhone MOV, M4V, MP3, M4A">
+      📱 載入影片/iPhone MOV
+      <input type="file" id="video-upload" accept="video/*,audio/*,.mov,.mp4,.m4v,.hevc,.m4a,.aac,.wav,.mp3">
+    </label>
+    <label class="file-btn">
+      📝 載入 .SRT
+      <input type="file" id="sub-upload" accept=".srt,.vtt">
+    </label>
+  </div>
+</header>
+
+<main id="app-container">
+  <section class="left-panel">
+    <div class="video-wrapper">
+      <video id="local-video" controls playsinline crossorigin="anonymous"></video>
+      <div id="audio-only-banner" class="audio-only-banner hidden">
+        <div style="font-size:2rem;">📱 🎵</div>
+        <div style="font-weight:600;">已載入 iPhone / HEVC 媒體音軌</div>
+        <div style="font-size:0.8rem; color:var(--text-muted);">此裝置瀏覽器僅解碼音訊軌，不影響自動生成廣東話/外語字幕與同步播放</div>
+      </div>
+      <div id="yt-player" class="hidden"></div>
+    </div>
+
+    <div class="ai-bar">
+      <div class="ai-row" id="local-ai-controls">
+        <span style="font-size:0.82rem; font-weight:600; color:#bae6fd;">🤖 字幕與講者控制台：</span>
+        <button class="btn-ai hidden" id="btn-generate" onclick="generateAISubtitles()">⚡ 開始生成字幕（含講者辨識）</button>
+        <button class="btn-ai hidden" id="btn-force-yt-ai" onclick="loadYouTube(true)" style="font-size:0.76rem; padding:4px 8px;">🎙️ 強制 AI 聽聲轉錄此 YT</button>
+        <button id="btn-toggle-paste" onclick="togglePasteBox()" style="font-size:0.76rem; padding:4px 8px;">📋 貼上 YouTube 逐字稿</button>
+      </div>
+      <div class="status-text" id="ai-status">支援 YouTube 連結或本地影片（iPhone .MOV / MP4 / M4A）自動轉錄廣東話/外語雙語字幕！</div>
+      <div class="paste-box hidden" id="paste-box">
+        <textarea id="raw-transcript" placeholder="在 YouTube 影片下方點「顯示逐字稿 (Show transcript)」，全選複製貼到這裡，一鍵轉換雙語與講者..."></textarea>
+        <button class="btn-ai" onclick="parseAndTranslatePastedTranscript()">✨ 轉換字幕</button>
+      </div>
+    </div>
+
+    <div class="focus-card">
+      <div class="focus-meta hidden" id="focus-meta">
+        <span class="speaker-badge spk-0" id="focus-speaker" onclick="renameSpeakerPrompt()" title="點擊可重新命名此講者">講者 A</span>
+        <span style="font-size:0.75rem; color:var(--text-muted);">（點擊標籤可改名）</span>
+      </div>
+      <div class="focus-en" id="focus-en">請載入本地影片（支援 iPhone .MOV）或貼上 YouTube 連結開始練習。</div>
+      <div class="focus-zh" id="focus-zh">點擊句子中的任何字詞，下方會即時顯示釋義。</div>
+    </div>
+
+    <div class="shadow-deck">
+      <div class="deck-row">
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button onclick="prevSentence()">⏮ 上一句</button>
+          <button onclick="replayCurrent()">🔁 重播本句 (R)</button>
+          <button onclick="nextSentence()">⏭ 下一句</button>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button id="btn-loop" onclick="toggleLoop()">🔄 單句循環: 關</button>
+          <button id="btn-blur" onclick="toggleBlur()">👁️ 盲聽遮罩: 關</button>
+        </div>
+      </div>
+
+      <div class="deck-row" style="border-top: 1px solid var(--border); padding-top: 8px;">
+        <div style="display:flex; gap:5px; align-items:center;">
+          <span style="font-size:0.8rem; color:var(--text-muted);">語速：</span>
+          <button class="speed-btn" onclick="setSpeed(0.75, this)">0.75x</button>
+          <button class="speed-btn active" onclick="setSpeed(1.0, this)">1.0x</button>
+          <button class="speed-btn" onclick="setSpeed(1.25, this)">1.25x</button>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button id="btn-record" class="btn-record" onclick="toggleRecord()">🎙️ 開始跟讀錄音</button>
+          <audio id="recorded-audio" controls class="hidden" style="height: 28px; width: 170px;"></audio>
+        </div>
+      </div>
+    </div>
+
+    <div class="dict-box">
+      <div class="dict-title">
+        <span id="dict-word">📖 點擊單字查詞典（支援粵/英/日文）</span>
+        <span id="dict-phonetic" style="color:var(--text-muted); font-weight:400;"></span>
+      </div>
+      <div id="dict-meaning" style="color:var(--text-muted);">點擊上方句子入面任何一個字詞，即刻幫你查讀音同解釋。</div>
+    </div>
+  </section>
+
+  <section class="right-panel">
+    <div class="sub-header">
+      <span>字幕時間軸 (<span id="sub-count">0</span> 句)</span>
+      <div style="display:flex; gap:6px;">
+        <button onclick="exportAllSRT()" style="padding: 4px 9px; font-size: 0.78rem; background:#0284c7; border:none; color:white; font-weight:600;">💾 匯出全部 .SRT</button>
+        <button onclick="exportAllTXT()" style="padding: 4px 9px; font-size: 0.78rem;">📄 匯出全部 .TXT</button>
+      </div>
+    </div>
+    <div class="subtitle-list" id="subtitle-list">
+      <div style="text-align:center; color:var(--text-muted); margin-top:40px; line-height:1.8;">
+        暫無字幕數據<br>
+        • 貼上 YouTube 連結並按「▶ 載入 YT」（支援無 CC 硬字幕影片自動聽聲轉錄）<br>
+        • 或選擇「廣東話 / 英文 / 日文」後載入 iPhone .MOV / MP4 影片
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+  let subtitles = [];
+  let currentIndex = -1;
+  let isLooping = false;
+  let isBlur = false;
+  let currentFile = null;
+  let currentYtTitle = '';
+  let playerMode = 'local';
+  let ytPlayer = null;
+  let ytTimer = null;
+
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let isRecording = false;
+
+  const localVideo = document.getElementById('local-video');
+  const audioBanner = document.getElementById('audio-only-banner');
+  const subtitleListEl = document.getElementById('subtitle-list');
+  const focusEnEl = document.getElementById('focus-en');
+  const focusZhEl = document.getElementById('focus-zh');
+
+  localVideo.addEventListener('loadedmetadata', () => {
+    if (localVideo.videoWidth === 0 && localVideo.duration > 0) {
+      audioBanner.classList.remove('hidden');
+    } else {
+      audioBanner.classList.add('hidden');
+    }
+  });
+
+  function getSpeakerColorClass(speaker) {
+    if (!speaker) return 'spk-0';
+    if (speaker.includes('B') || speaker.includes('2')) return 'spk-1';
+    if (speaker.includes('C') || speaker.includes('3')) return 'spk-2';
+    if (speaker.includes('D') || speaker.includes('4')) return 'spk-3';
+    let hash = 0;
+    for (let i = 0; i < speaker.length; i++) hash = speaker.charCodeAt(i) + ((hash << 5) - hash);
+    return 'spk-' + (Math.abs(hash) % 4);
+  }
+
+  function renameSpeakerPrompt(targetSpeaker) {
+    const oldName = targetSpeaker || (currentIndex >= 0 ? subtitles[currentIndex].speaker : null);
+    if (!oldName) return;
+    const newName = prompt(`將所有「${oldName}」重新命名為（例如：主持、阿明）：`, oldName);
+    if (!newName || !newName.trim() || newName.trim() === oldName) return;
+    const trimmed = newName.trim();
+    subtitles.forEach(s => {
+      if (s.speaker === oldName) s.speaker = trimmed;
+    });
+    renderSubtitles(false);
+    if (currentIndex >= 0) updateActiveSentence(currentIndex, false);
+  }
+
+  function togglePasteBox() {
+    document.getElementById('paste-box').classList.toggle('hidden');
+  }
+
+  function switchMode(mode) {
+    playerMode = mode;
+    const localGenBtn = document.getElementById('btn-generate');
+    const forceYtBtn = document.getElementById('btn-force-yt-ai');
+    if (mode === 'local') {
+      localVideo.classList.remove('hidden');
+      document.getElementById('yt-player').classList.add('hidden');
+      forceYtBtn.classList.add('hidden');
+      if (currentFile) localGenBtn.classList.remove('hidden');
+      if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+      clearInterval(ytTimer);
+    } else {
+      localVideo.pause();
+      localVideo.classList.add('hidden');
+      audioBanner.classList.add('hidden');
+      localGenBtn.classList.add('hidden');
+      forceYtBtn.classList.remove('hidden');
+      document.getElementById('yt-player').classList.remove('hidden');
+    }
+  }
+
+  async function loadYouTube(forceAudio = false) {
+    const url = document.getElementById('yt-url').value.trim();
+    const match = url.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([^&?\/]+)/);
+    if (!match) return alert('請輸入有效的 YouTube 影片網址！');
+
+    const videoId = match[1];
+    currentFile = null;
+    currentYtTitle = 'youtube_' + videoId;
+    const lang = document.getElementById('source-lang').value;
+    const statusEl = document.getElementById('ai-status');
+    const btn = document.getElementById('btn-yt');
+    const forceBtn = document.getElementById('btn-force-yt-ai');
+
+    switchMode('youtube');
+    if (ytPlayer && ytPlayer.loadVideoById) {
+      ytPlayer.loadVideoById(videoId);
+    } else {
+      ytPlayer = new YT.Player('yt-player', {
+        videoId: videoId,
+        playerVars: { rel: 0, modestbranding: 1 },
+        events: { onReady: () => startYtSync() }
+      });
+    }
+    startYtSync();
+
+    btn.disabled = true;
+    forceBtn.disabled = true;
+    statusEl.textContent = forceAudio
+      ? '⏳ 正在啟動 AI 聽聲轉錄...'
+      : '⏳ 正在檢查 YouTube 字幕（若無 CC 字幕將自動啟動 RapidAPI / Gemini 轉錄）...';
+    subtitles = [];
+    renderSubtitles();
+
+    try {
+      const res = await fetch('/api/yt-proxy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ videoId, lang, forceAudio, forceGemini: false })
+      });
+      const data = await res.json();
+
+      if (res.ok && data.mode === 'captions' && Array.isArray(data.segments)) {
+        subtitles = data.segments;
+        renderSubtitles(true);
+        if (data.provider === 'Gemini Fallback') {
+          statusEl.textContent = `🎉 已透過 Gemini 完成 ${subtitles.length} 句廣東話/雙語字幕與講者辨識！`;
+        } else {
+          await batchProcessSubtitles(lang, statusEl);
+        }
+        return;
+      }
+
+      if (res.ok && data.mode === 'audio_url' && data.audioUrl) {
+        if (data.title) currentYtTitle = data.title.replace(/[\\/:*?"<>|]/g, '_');
+        statusEl.textContent = '🎧 已透過 RapidAPI 取得音訊串流，正在下載並進行 AI 聽聲辨識...';
+        const proxyAudioUrl = '/api/audio-stream?url=' + encodeURIComponent(data.audioUrl);
+        const audioRes = await fetch(proxyAudioUrl);
+        if (audioRes.ok) {
+          const audioBlob = await audioRes.blob();
+          await runWhisperPipelineOnBlob(audioBlob, lang, statusEl);
+          return;
+        }
+        statusEl.textContent = '⏳ 音訊串流受限，自動切換 Gemini 備援引擎直接聽聲轉錄中...';
+        const fallbackRes = await fetch('/api/yt-proxy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ videoId, lang, forceAudio: true, forceGemini: true })
+        });
+        const fallbackData = await fallbackRes.json();
+        if (fallbackRes.ok && Array.isArray(fallbackData.segments)) {
+          subtitles = fallbackData.segments;
+          renderSubtitles(true);
+          statusEl.textContent = `🎉 已透過 Gemini 完成 ${subtitles.length} 句廣東話/雙語字幕與講者辨識！`;
+          return;
+        }
+        throw new Error(fallbackData.message || '音訊下載與 Gemini 備援均未能取得字幕');
+      }
+
+      document.getElementById('paste-box').classList.remove('hidden');
+      statusEl.textContent = '⚠️ ' + (data.message || '無法自動取得字幕，請手動貼上逐字稿。');
+    } catch (err) {
+      console.error(err);
+      document.getElementById('paste-box').classList.remove('hidden');
+      statusEl.textContent = '❌ ' + err.message;
+    } finally {
+      btn.disabled = false;
+      forceBtn.disabled = false;
+    }
+  }
+
+  async function parseAndTranslatePastedTranscript() {
+    const raw = document.getElementById('raw-transcript').value.trim();
+    if (!raw) return alert('請先貼上從 YouTube 複製的逐字稿內容！');
+
+    const lang = document.getElementById('source-lang').value;
+    const isCJK = lang === 'Japanese' || lang === 'Cantonese';
+    const statusEl = document.getElementById('ai-status');
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+    const parsed = [];
+    const timeRegex = /^(\d{1,2}:)?\d{1,2}:\d{2}$/;
+
+    for (let i = 0; i < lines.length; i++) {
+      if (timeRegex.test(lines[i])) {
+        const start = timeToSeconds(lines[i]);
+        let textParts = [];
+        let j = i + 1;
+        while (j < lines.length && !timeRegex.test(lines[j])) {
+          textParts.push(lines[j]);
+          j++;
+        }
+        const sentence = textParts.join(isCJK ? '' : ' ').trim();
+        if (sentence) parsed.push({ start, end: start + 3, speaker: '講者 A', en: sentence, zh: '' });
+        i = j - 1;
+      }
+    }
+
+    if (parsed.length === 0) return alert('未能識別時間軸格式，請確認複製內容包含時間（例如 0:05 與句子）。');
+
+    for (let i = 0; i < parsed.length; i++) {
+      parsed[i].end = i < parsed.length - 1 ? parsed[i + 1].start : parsed[i].start + 4;
+      parsed[i].words = isCJK
+        ? buildClientCJKTokens(parsed[i].en, parsed[i].start, parsed[i].end)
+        : estimateClientWords(parsed[i].en, parsed[i].start, parsed[i].end);
+    }
+
+    subtitles = parsed;
+    renderSubtitles(true);
+    document.getElementById('paste-box').classList.add('hidden');
+    await batchProcessSubtitles(lang, statusEl);
+  }
+
+  async function batchProcessSubtitles(lang, statusEl) {
+    statusEl.textContent = `⏳ 正在為 ${subtitles.length} 句字幕進行講者辨識與繁中翻譯...`;
+    const batchSize = 30;
+    const limit = Math.min(subtitles.length, 300);
+    for (let i = 0; i < limit; i += batchSize) {
+      const slice = subtitles.slice(i, i + batchSize);
+      const trRes = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ segments: slice, lang })
+      });
+      if (trRes.ok) {
+        const processed = await trRes.json();
+        for (let j = 0; j < processed.length; j++) {
+          subtitles[i + j].speaker = processed[j].speaker || '講者 A';
+          subtitles[i + j].en = processed[j].en || subtitles[i + j].en;
+          subtitles[i + j].zh = processed[j].zh || '';
+        }
+        renderSubtitles(false);
+      }
+    }
+    statusEl.textContent = `🎉 完成！已生成 ${subtitles.length} 句含講者辨識的同步字幕，可按右上角「💾 匯出全部 .SRT」。`;
+  }
+
+  function startYtSync() {
+    clearInterval(ytTimer);
+    ytTimer = setInterval(() => {
+      if (playerMode === 'youtube' && ytPlayer && ytPlayer.getCurrentTime) {
+        handleTimeUpdate(ytPlayer.getCurrentTime());
+      }
+    }, 80);
+  }
+
+  document.getElementById('video-upload').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    currentFile = file;
+    switchMode('local');
+    audioBanner.classList.add('hidden');
+    localVideo.src = URL.createObjectURL(file);
+    document.getElementById('btn-generate').classList.remove('hidden');
+    document.getElementById('ai-status').textContent = `已載入檔案：${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)，確認語言後點擊「⚡ 開始生成字幕（含講者辨識）」。`;
+  });
+
+  async function extractAudioChunks(fileOrBlob, chunkDurationSec = 30, statusEl) {
+    statusEl.textContent = `⏳ 正在解析媒體音軌並降採樣為 16kHz 單聲道...`;
+    let arrayBuffer;
+    try {
+      arrayBuffer = await fileOrBlob.arrayBuffer();
+    } catch (memErr) {
+      throw new Error('檔案過大導致瀏覽器記憶體不足，建議先將超長影片轉為 M4A 或 MP3 再上傳。');
+    }
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let audioBuffer;
+    try {
+      audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+    } catch (decodeErr) {
+      await audioCtx.close();
+      throw new Error('瀏覽器無法直接解碼此音訊格式，請稍後再試或改用本地檔案上傳。');
+    }
+
+    const targetSampleRate = 16000;
+    const offlineCtx = new OfflineAudioContext(1, Math.ceil(audioBuffer.duration * targetSampleRate), targetSampleRate);
+    const source = offlineCtx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(offlineCtx.destination);
+    source.start();
+
+    const renderedBuffer = await offlineCtx.startRendering();
+    const fullChannelData = renderedBuffer.getChannelData(0);
+    const totalSamples = fullChannelData.length;
+    const samplesPerChunk = chunkDurationSec * targetSampleRate;
+
+    const chunks = [];
+    for (let startSample = 0; startSample < totalSamples; startSample += samplesPerChunk) {
+      const endSample = Math.min(startSample + samplesPerChunk, totalSamples);
+      const sliceData = fullChannelData.slice(startSample, endSample);
+      const wavBlob = float32ToWavBlob(sliceData, targetSampleRate);
+      chunks.push({
+        blob: wavBlob,
+        offsetSec: startSample / targetSampleRate,
+        durationSec: sliceData.length / targetSampleRate
+      });
+    }
+    await audioCtx.close();
+    return chunks;
+  }
+
+  function float32ToWavBlob(channelData, sampleRate) {
+    const length = channelData.length * 2 + 44;
+    const out = new ArrayBuffer(length);
+    const view = new DataView(out);
+    let offset = 0;
+    const writeString = (s) => { for (let i = 0; i < s.length; i++) view.setUint8(offset++, s.charCodeAt(i)); };
+
+    writeString('RIFF');
+    view.setUint32(offset, length - 8, true); offset += 4;
+    writeString('WAVE');
+    writeString('fmt ');
+    view.setUint32(offset, 16, true); offset += 4;
+    view.setUint16(offset, 1, true); offset += 2;
+    view.setUint16(offset, 1, true); offset += 2;
+    view.setUint32(offset, sampleRate, true); offset += 4;
+    view.setUint32(offset, sampleRate * 2, true); offset += 4;
+    view.setUint16(offset, 2, true); offset += 2;
+    view.setUint16(offset, 16, true); offset += 2;
+    writeString('data');
+    view.setUint32(offset, channelData.length * 2, true); offset += 4;
+
+    for (let i = 0; i < channelData.length; i++) {
+      let s = Math.max(-1, Math.min(1, channelData[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      offset += 2;
+    }
+    return new Blob([out], { type: 'audio/wav' });
+  }
+
+  async function runWhisperPipelineOnBlob(fileOrBlob, lang, statusEl) {
+    const chunks = await extractAudioChunks(fileOrBlob, 30, statusEl);
+    statusEl.textContent = `✅ 音軌已分為 ${chunks.length} 個 30 秒片段，正在逐段聽聲轉錄、區分講者並翻譯...`;
+
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i];
+      statusEl.textContent = `⏳ 正在 AI 聽聲轉錄第 ${i + 1} / ${chunks.length} 段（${formatTime(chunk.offsetSec)} - ${formatTime(chunk.offsetSec + chunk.durationSec)}）...`;
+
+      const base64Data = await blobToBase64(chunk.blob);
+      const res = await fetch('/api/transcribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ base64Data, lang })
+      });
+
+      const rawText = await res.text();
+      let data;
+      try {
+        data = JSON.parse(rawText);
+      } catch (parseErr) {
+        console.warn(`第 ${i + 1} 段解析略過`);
+        continue;
+      }
+      if (!res.ok) throw new Error(data.error || `伺服器錯誤 (${res.status})`);
+
+      const adjustedSubs = data.map(s => ({
+        start: Number((s.start + chunk.offsetSec).toFixed(2)),
+        end: Number((s.end + chunk.offsetSec).toFixed(2)),
+        speaker: s.speaker || '講者 A',
+        en: s.en,
+        zh: s.zh,
+        words: (s.words || []).map(w => ({
+          word: w.word,
+          start: Number((w.start + chunk.offsetSec).toFixed(2)),
+          end: Number((w.end + chunk.offsetSec).toFixed(2))
+        }))
+      }));
+
+      const wasEmpty = subtitles.length === 0;
+      subtitles = subtitles.concat(adjustedSubs);
+      renderSubtitles(wasEmpty && subtitles.length > 0);
+    }
+
+    statusEl.textContent = `🎉 全部 ${chunks.length} 段完成！共生成 ${subtitles.length} 句同步字幕（已標記講者），請點擊右上角「💾 匯出全部 .SRT」保存。`;
+  }
+
+  async function generateAISubtitles() {
+    const lang = document.getElementById('source-lang').value;
+    const statusEl = document.getElementById('ai-status');
+    const btn = document.getElementById('btn-generate');
+
+    if (!currentFile) return;
+
+    btn.disabled = true;
+    btn.textContent = '⏳ 辨識與分析講者中...';
+    subtitles = [];
+    renderSubtitles();
+
+    try {
+      await runWhisperPipelineOnBlob(currentFile, lang, statusEl);
+    } catch (err) {
+      console.error(err);
+      statusEl.textContent = `❌ ${err.message}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '⚡ 開始生成字幕（含講者辨識）';
+    }
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  document.getElementById('sub-upload').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = evt => parseSubtitles(evt.target.result);
+    reader.readAsText(file, 'UTF-8');
+  });
+
+  function parseSubtitles(rawText) {
+    subtitles = [];
+    const lang = document.getElementById('source-lang').value;
+    const isCJK = lang === 'Japanese' || lang === 'Cantonese';
+    const cleaned = rawText.replace(/\r\n/g, '\n').replace(/^WEBVTT.*\n/, '').trim();
+    const blocks = cleaned.split(/\n\n+/);
+    blocks.forEach(block => {
+      const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+      const timeLineIdx = lines.findIndex(l => l.includes('-->'));
+      if (timeLineIdx === -1) return;
+      const times = lines[timeLineIdx].split('-->');
+      const start = timeToSeconds(times[0].trim());
+      const end = timeToSeconds(times[1].trim());
+      const textLines = lines.slice(timeLineIdx + 1);
+      let firstLine = textLines[0] ? textLines[0].replace(/<[^>]*>/g, '') : '';
+      const zhText = textLines.length > 1 ? textLines.slice(1).join(' ').replace(/<[^>]*>/g, '') : '';
+
+      let speaker = '講者 A';
+      const spkMatch = firstLine.match(/^\[([^\]]+)\]\s*(.+)$/);
+      if (spkMatch) {
+        speaker = spkMatch[1];
+        firstLine = spkMatch[2];
+      }
+
+      if (firstLine) {
+        subtitles.push({
+          start,
+          end,
+          speaker,
+          en: firstLine,
+          zh: zhText,
+          words: isCJK ? buildClientCJKTokens(firstLine, start, end) : estimateClientWords(firstLine, start, end)
+        });
+      }
+    });
+    renderSubtitles(true);
+  }
+
+  function buildClientCJKTokens(text, start, end) {
+    const tokens = text.match(/[\u4e00-\u9fa5]+[\u3040-\u309f]*|[\u30a0-\u30ffー]+|[\u3040-\u309f]+|[a-zA-Z0-9]+|[^\s]/g) || [text];
+    const dur = Math.max(0.4, end - start);
+    const chars = tokens.reduce((a, b) => a + b.length, 0) || 1;
+    let cur = start;
+    return tokens.map(t => {
+      const d = (t.length / chars) * dur;
+      const obj = { word: t, start: cur, end: cur + d };
+      cur += d;
+      return obj;
+    });
+  }
+
+  function estimateClientWords(text, start, end) {
+    const tokens = text.split(/\s+/).filter(Boolean);
+    const dur = Math.max(0.5, end - start);
+    const chars = tokens.reduce((a, b) => a + b.length, 0) || 1;
+    let cur = start;
+    return tokens.map(t => {
+      const d = (t.length / chars) * dur;
+      const obj = { word: t, start: cur, end: cur + d };
+      cur += d;
+      return obj;
+    });
+  }
+
+  function timeToSeconds(timeStr) {
+    const parts = timeStr.replace(',', '.').split(':');
+    if (parts.length === 3) return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
+    if (parts.length === 2) return parseFloat(parts[0]) * 60 + parseFloat(parts[1]);
+    return 0;
+  }
+
+  function secondsToSrtTime(sec) {
+    const h = Math.floor(sec / 3600).toString().padStart(2, '0');
+    const m = Math.floor((sec % 3600) / 60).toString().padStart(2, '0');
+    const s = Math.floor(sec % 60).toString().padStart(2, '0');
+    const ms = Math.floor((sec % 1) * 1000).toString().padStart(3, '0');
+    return `${h}:${m}:${s},${ms}`;
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = Math.floor(sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function exportAllSRT() {
+    if (subtitles.length === 0) return alert('目前沒有字幕可以匯出！');
+    const srtContent = subtitles.map((sub, i) => {
+      const spkPrefix = sub.speaker ? `[${sub.speaker}] ` : '';
+      const line2 = sub.zh && sub.zh !== sub.en ? `\n${sub.zh}` : '';
+      return `${i + 1}\n${secondsToSrtTime(sub.start)} --> ${secondsToSrtTime(sub.end)}\n${spkPrefix}${sub.en}${line2}`;
+    }).join('\n\n');
+
+    const baseName = currentFile ? currentFile.name.replace(/\.[^/.]+$/, '') : (currentYtTitle || 'shadowlab');
+    triggerDownload(srtContent, baseName + '_all_subtitles.srt');
+  }
+
+  function exportAllTXT() {
+    if (subtitles.length === 0) return alert('目前沒有字幕可以匯出！');
+    const txtContent = subtitles.map((sub) => {
+      const spk = sub.speaker ? `[${sub.speaker}]` : '';
+      const zhLine = sub.zh && sub.zh !== sub.en ? `\n    譯：${sub.zh}` : '';
+      return `[${formatTime(sub.start)}] ${spk} ${sub.en}${zhLine}`;
+    }).join('\n\n');
+
+    const baseName = currentFile ? currentFile.name.replace(/\.[^/.]+$/, '') : (currentYtTitle || 'shadowlab');
+    triggerDownload(txtContent, baseName + '_transcript.txt');
+  }
+
+  function triggerDownload(content, filename) {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+  }
+
+  function renderSubtitles(resetFocus = true) {
+    document.getElementById('sub-count').textContent = subtitles.length;
+    subtitleListEl.innerHTML = '';
+    const lang = document.getElementById('source-lang').value;
+    const isCJK = lang === 'Japanese' || lang === 'Cantonese';
+    const joiner = isCJK ? '' : ' ';
+
+    subtitles.forEach((sub, idx) => {
+      const div = document.createElement('div');
+      div.className = 'sub-item' + (idx === currentIndex ? ' active' : '');
+      div.id = `sub-${idx}`;
+      div.onclick = (e) => {
+        if (e.target.classList.contains('speaker-badge')) return;
+        jumpToSentence(idx);
+      };
+
+      const wordsHtml = (sub.words && sub.words.length > 0)
+        ? sub.words.map((w, wIdx) => `<span class="list-word" id="lw-${idx}-${wIdx}">${w.word}</span>`).join(joiner)
+        : sub.en;
+
+      const spkName = sub.speaker || '講者 A';
+      const spkClass = getSpeakerColorClass(spkName);
+
+      div.innerHTML = `
+        <div class="sub-left-col">
+          <div class="sub-time">${formatTime(sub.start)}</div>
+          <span class="speaker-badge ${spkClass}" onclick="renameSpeakerPrompt('${spkName}')" title="點擊可重新命名此講者">${spkName}</span>
+        </div>
+        <div class="sub-content">
+          <div class="sub-text-en">${wordsHtml}</div>
+          ${sub.zh ? `<div class="sub-text-zh">${sub.zh}</div>` : ''}
+        </div>
+      `;
+      subtitleListEl.appendChild(div);
+    });
+    if (resetFocus && subtitles.length > 0) updateActiveSentence(0, false);
+  }
+
+  localVideo.addEventListener('timeupdate', () => {
+    if (playerMode === 'local') handleTimeUpdate(localVideo.currentTime);
+  });
+
+  function handleTimeUpdate(currentTime) {
+    if (subtitles.length === 0) return;
+
+    if (isLooping && currentIndex >= 0 && currentIndex < subtitles.length) {
+      const curSub = subtitles[currentIndex];
+      if (currentTime >= curSub.end) {
+        seekTo(curSub.start);
+        return;
+      }
+    }
+
+    const foundIdx = subtitles.findIndex(s => currentTime >= s.start && currentTime <= s.end);
+    if (foundIdx !== -1 && foundIdx !== currentIndex) {
+      updateActiveSentence(foundIdx, true);
+    }
+
+    if (currentIndex >= 0 && currentIndex < subtitles.length) {
+      const curSub = subtitles[currentIndex];
+      if (curSub.words && curSub.words.length > 0) {
+        curSub.words.forEach((w, wIdx) => {
+          const isSpoken = currentTime >= w.start && currentTime <= w.end;
+          const focusWordEl = document.getElementById(`fw-${wIdx}`);
+          const listWordEl = document.getElementById(`lw-${currentIndex}-${wIdx}`);
+          if (focusWordEl) focusWordEl.classList.toggle('spoken', isSpoken);
+          if (listWordEl) listWordEl.classList.toggle('spoken', isSpoken);
+        });
+      }
+    }
+  }
+
+  function updateActiveSentence(idx, autoScroll = true) {
+    if (idx < 0 || idx >= subtitles.length) return;
+    currentIndex = idx;
+    document.querySelectorAll('.sub-item').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.list-word.spoken').forEach(el => el.classList.remove('spoken'));
+
+    const activeEl = document.getElementById(`sub-${idx}`);
+    if (activeEl) {
+      activeEl.classList.add('active');
+      if (autoScroll) activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    const sub = subtitles[idx];
+    const lang = document.getElementById('source-lang').value;
+    const isCJK = lang === 'Japanese' || lang === 'Cantonese';
+    const joiner = isCJK ? '' : ' ';
+    const wordList = (sub.words && sub.words.length > 0) ? sub.words : [{ word: sub.en }];
+
+    const metaEl = document.getElementById('focus-meta');
+    const spkEl = document.getElementById('focus-speaker');
+    metaEl.classList.remove('hidden');
+    const spkName = sub.speaker || '講者 A';
+    spkEl.textContent = spkName;
+    spkEl.className = 'speaker-badge ' + getSpeakerColorClass(spkName);
+
+    const wordsHtml = wordList.map((w, wIdx) => {
+      const cleanWord = isCJK
+        ? w.word.replace(/[。、，！？「」『』（）\s]/g, '')
+        : w.word.replace(/[^a-zA-Z'-]/g, '');
+      return `<span class="word-span" id="fw-${wIdx}" onclick="lookupWord('${cleanWord}')">${w.word}</span>`;
+    }).join(joiner);
+
+    focusEnEl.innerHTML = wordsHtml;
+    focusZhEl.textContent = sub.zh || '（無書面語翻譯）';
+  }
+
+  function seekTo(seconds) {
+    if (playerMode === 'local') {
+      localVideo.currentTime = seconds;
+      localVideo.play();
+    } else if (ytPlayer && ytPlayer.seekTo) {
+      ytPlayer.seekTo(seconds, true);
+      ytPlayer.playVideo();
+    }
+  }
+
+  function jumpToSentence(idx) { updateActiveSentence(idx, false); seekTo(subtitles[idx].start); }
+  function replayCurrent() { if (currentIndex >= 0) seekTo(subtitles[currentIndex].start); }
+  function prevSentence() { if (currentIndex > 0) jumpToSentence(currentIndex - 1); }
+  function nextSentence() { if (currentIndex < subtitles.length - 1) jumpToSentence(currentIndex + 1); }
+
+  function toggleLoop() {
+    isLooping = !isLooping;
+    const btn = document.getElementById('btn-loop');
+    btn.textContent = `🔄 單句循環: ${isLooping ? '開' : '關'}`;
+    btn.classList.toggle('active', isLooping);
+  }
+
+  function toggleBlur() {
+    isBlur = !isBlur;
+    const btn = document.getElementById('btn-blur');
+    btn.textContent = `👁️ 盲聽遮罩: ${isBlur ? '開' : '關'}`;
+    btn.classList.toggle('active', isBlur);
+    document.getElementById('app-container').classList.toggle('blur-mode', isBlur);
+  }
+
+  function setSpeed(rate, btnEl) {
+    document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+    btnEl.classList.add('active');
+    if (playerMode === 'local') localVideo.playbackRate = rate;
+    else if (ytPlayer && ytPlayer.setPlaybackRate) ytPlayer.setPlaybackRate(rate);
+  }
+
+  async function lookupWord(word) {
+    if (!word) return;
+    if (playerMode === 'local') localVideo.pause();
+    else if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+
+    const titleEl = document.getElementById('dict-word');
+    const phoneticEl = document.getElementById('dict-phonetic');
+    const meaningEl = document.getElementById('dict-meaning');
+    const lang = document.getElementById('source-lang').value;
+
+    const hasJapanese = /[\u3040-\u30ff]/.test(word) || lang === 'Japanese';
+    const hasChinese = /[\u4e00-\u9fa5]/.test(word);
+
+    if (lang === 'Cantonese' && hasChinese) {
+      titleEl.textContent = `📖 廣東話詞彙：${word}`;
+      phoneticEl.textContent = '點擊下方連結查粵拼發音與釋義';
+      meaningEl.innerHTML = `
+        <div style="margin-top:4px;">
+          <a href="https://words.hk/zidin/v/${encodeURIComponent(word)}" target="_blank" style="color:var(--accent); text-decoration:underline; margin-right:14px;">🔍 粵典 (words.hk) 查「${word}」</a>
+          <a href="https://humanum.arts.cuhk.edu.hk/Lexis/lexi-can/search.php?q=${encodeURIComponent(word)}" target="_blank" style="color:#34d399; text-decoration:underline;">📘 中大粵語審音配詞字庫</a>
+        </div>
+      `;
+      return;
+    }
+
+    if (hasJapanese && hasChinese) {
+      titleEl.textContent = `📖 日文詞彙：${word}`;
+      phoneticEl.textContent = '點擊下方連結查看假名讀音與中文釋義';
+      meaningEl.innerHTML = `
+        <div style="margin-top:4px;">
+          <a href="https://jisho.org/search/${encodeURIComponent(word)}" target="_blank" style="color:var(--accent); text-decoration:underline; margin-right:14px;">🔍 Jisho 日英詞典「${word}」</a>
+          <a href="https://dict.asia/jc/${encodeURIComponent(word)}" target="_blank" style="color:#a78bfa; text-decoration:underline;">📘 滬江小D日漢詞典</a>
+        </div>
+      `;
+      return;
+    }
+
+    titleEl.textContent = `📖 查詢中: ${word}...`;
+    phoneticEl.textContent = '';
+    meaningEl.textContent = '';
+
+    try {
+      const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word.toLowerCase()}`);
+      if (!res.ok) throw new Error('Not found');
+      const data = await res.json();
+      const entry = data[0];
+      titleEl.textContent = `📖 ${entry.word}`;
+      phoneticEl.textContent = entry.phonetic || (entry.phonetics.find(p => p.text)?.text || '');
+      let meaningsHtml = '';
+      entry.meanings.slice(0, 2).forEach(m => {
+        const def = m.definitions[0];
+        meaningsHtml += `<div><strong style="color:var(--accent)">[${m.partOfSpeech}]</strong> ${def.definition}</div>`;
+        if (def.example) meaningsHtml += `<div style="color:var(--text-muted); font-size:0.8rem; margin-bottom:5px;">例句: "${def.example}"</div>`;
+      });
+      meaningEl.innerHTML = meaningsHtml;
+    } catch (err) {
+      titleEl.textContent = `📖 ${word}`;
+      meaningEl.textContent = '找不到此單字的詳細釋義。';
+    }
+  }
+
+  async function toggleRecord() {
+    const btn = document.getElementById('btn-record');
+    const audioEl = document.getElementById('recorded-audio');
+    if (!isRecording) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+        mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(audioChunks, { type: 'audio/webm' });
+          audioEl.src = URL.createObjectURL(blob);
+          audioEl.classList.remove('hidden');
+          audioEl.play();
+          stream.getTracks().forEach(track => track.stop());
+        };
+        mediaRecorder.start();
+        isRecording = true;
+        btn.textContent = '⏹️ 停止並試聽';
+        btn.classList.add('recording');
+      } catch (err) { alert('無法存取麥克風！'); }
+    } else {
+      mediaRecorder.stop();
+      isRecording = false;
+      btn.textContent = '🎙️ 重新跟讀錄音';
+      btn.classList.remove('recording');
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (playerMode === 'local') localVideo.paused ? localVideo.play() : localVideo.pause();
+      else if (ytPlayer) ytPlayer.getPlayerState() === 1 ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+    } else if (e.key.toLowerCase() === 'r') replayCurrent();
+    else if (e.code === 'ArrowLeft') prevSentence();
+    else if (e.code === 'ArrowRight') nextSentence();
+  });
+</script>
+</body>
+</html>
